@@ -1811,38 +1811,101 @@ function jsonResponse(obj) {
       }, 3500);
     }
 
-    function playBeep(type = 'success') {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+    let sharedAudioCtx = null;
+    function getSharedAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      return sharedAudioCtx;
+    }
 
-        if (type === 'success') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(880, ctx.currentTime);
-          osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.1);
-          gain.gain.setValueAtTime(0.2, ctx.currentTime);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.22);
-        } else if (type === 'late') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(520, ctx.currentTime);
-          osc.frequency.setValueAtTime(440, ctx.currentTime + 0.15);
-          gain.gain.setValueAtTime(0.25, ctx.currentTime);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.35);
-        } else {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(220, ctx.currentTime);
-          gain.gain.setValueAtTime(0.25, ctx.currentTime);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.4);
+    ['click', 'touchstart', 'keydown'].forEach(evtName => {
+      document.addEventListener(evtName, () => {
+        getSharedAudioContext();
+      }, { passive: true });
+    });
+
+    function speakScanFeedback(text) {
+      try {
+        if (!('speechSynthesis' in window) || !text) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'id-ID';
+        utter.rate = 1.05;
+        utter.pitch = 1.05;
+        utter.volume = 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('id'));
+        if (idVoice) utter.voice = idVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function playBeep(type = 'success', speechText = '') {
+      try {
+        const ctx = getSharedAudioContext();
+        if (ctx) {
+          const now = ctx.currentTime;
+          if (type === 'success') {
+            // Bunyi beep ganda cerah saat scan berhasil
+            const osc1 = ctx.createOscillator();
+            const gain1 = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(880, now);
+            gain1.gain.setValueAtTime(0.001, now);
+            gain1.gain.exponentialRampToValueAtTime(0.45, now + 0.015);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc1.connect(gain1);
+            gain1.connect(ctx.destination);
+            osc1.start(now);
+            osc1.stop(now + 0.14);
+
+            const osc2 = ctx.createOscillator();
+            const gain2 = ctx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(1318.51, now + 0.14);
+            gain2.gain.setValueAtTime(0.001, now + 0.14);
+            gain2.gain.exponentialRampToValueAtTime(0.5, now + 0.16);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc2.connect(gain2);
+            gain2.connect(ctx.destination);
+            osc2.start(now + 0.14);
+            osc2.stop(now + 0.37);
+          } else if (type === 'late') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.setValueAtTime(520, now + 0.16);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.39);
+          } else {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, now);
+            gain.gain.setValueAtTime(0.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.42);
+          }
         }
       } catch (e) {}
+
+      if (speechText) {
+        setTimeout(() => speakScanFeedback(speechText), 260);
+      }
     }
 
     // =========================================================================
@@ -2407,6 +2470,7 @@ function jsonResponse(obj) {
     }
 
     async function startQrCamera() {
+      getSharedAudioContext();
       const readerEl = document.getElementById('qr-reader');
       if (isScanningCamera) return;
       const facingMode = document.getElementById('camera-facing-select')?.value || 'environment';
@@ -2606,7 +2670,7 @@ function jsonResponse(obj) {
         }
         appState.attendance.unshift(newRecord);
 
-        playBeep(isLate ? 'late' : 'success');
+        playBeep(isLate ? 'late' : 'success', `Terima kasih, ${student.nama}`);
         const waPayload = triggerWhatsAppNotification(student, newRecord, isLate ? 'TERLAMBAT' : 'HADIR');
         saveState();
         renderDashboard();
@@ -2662,7 +2726,7 @@ function jsonResponse(obj) {
           appState.attendance.unshift(record);
         }
 
-        playBeep('success');
+        playBeep('success', `Terima kasih, ${student.nama}`);
         const waPayload = triggerWhatsAppNotification(student, record, 'PULANG');
         saveState();
         renderDashboard();
