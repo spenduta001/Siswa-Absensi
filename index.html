@@ -129,6 +129,31 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
+  <!-- CUSTOM CONFIRM MODAL (Pengganti confirm() bawaan browser) -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/70 z-[60] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border-t-4 border-red-600">
+      <h3 class="text-base font-extrabold text-navy-900 mb-2">Konfirmasi Tindakan</h3>
+      <p id="modal-confirm-text" class="text-xs text-slate-600 mb-5 leading-relaxed">Apakah Anda yakin ingin melanjutkan?</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal(false)" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+        <button type="button" onclick="closeConfirmModal(true)" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM PROMPT MODAL (Pengganti prompt() bawaan browser) -->
+  <div id="modal-prompt" class="fixed inset-0 bg-slate-900/70 z-[60] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border-t-4 border-emerald-600">
+      <h3 id="modal-prompt-title" class="text-base font-extrabold text-navy-900 mb-1">Input Data</h3>
+      <p id="modal-prompt-desc" class="text-xs text-slate-500 mb-3"></p>
+      <input type="text" id="modal-prompt-input" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-navy-900 mb-4 focus:outline-none focus:border-royal-600">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closePromptModal(null)" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+        <button type="button" onclick="submitPromptModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow">Kirim</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- 1. HALAMAN LOGIN & PORTAL PUBLIK (IZIN ORANG TUA / MODE KIOS)         -->
   <!-- ===================================================================== -->
@@ -248,13 +273,13 @@
           </button>
         </form>
 
-        <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span class="flex items-center gap-1.5 font-semibold">
+        <div class="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <button type="button" onclick="syncWithGoogleSheets('pull')" class="flex items-center gap-1.5 font-semibold hover:text-royal-600" title="Klik untuk tarik data terbaru dari server">
             <span id="auth-sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-            <span id="auth-sync-label">Tersinkronisasi Online</span>
-          </span>
+            <span id="auth-sync-label">Memeriksa sinkronisasi...</span>
+          </button>
           <button type="button" onclick="openAppsScriptModal()" class="text-royal-600 hover:underline font-bold flex items-center gap-1">
-            <i data-lucide="code" class="w-3.5 h-3.5"></i> Panduan & Salin Kode Server (Code.gs)
+            <i data-lucide="code" class="w-3.5 h-3.5"></i> Panduan Server (Code.gs)
           </button>
         </div>
       </div>
@@ -377,7 +402,7 @@
 
         <div class="flex items-center gap-2 sm:gap-4">
           <!-- Google Sheets Sync Status & Quick Sync Button -->
-          <button onclick="syncWithGoogleSheets('both')" id="btn-header-sync" title="Sinkronkan Data dengan Google Sheets"
+          <button onclick="syncWithGoogleSheets('pull')" id="btn-header-sync" title="Tarik & Sinkronkan Data Terbaru dari Google Sheets"
             class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 border border-slate-300 text-xs font-bold text-navy-900 transition">
             <span id="sync-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
             <span class="hidden md:inline" id="sync-status-text">Tersinkronisasi Online</span>
@@ -1295,7 +1320,7 @@
         <button onclick="closeModal('modal-apps-script')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-3 text-xs text-navy-900 space-y-1">
-        <div class="font-extrabold">Langkah Online Permanen (Dapat Diakses dari HP/Laptop Mana Saja):</div>
+        <div class="font-extrabold">Langkah Online Permanen (Dapat Diakses & Sinkron dari HP/Laptop Mana Saja):</div>
         <ol class="list-decimal list-inside space-y-0.5 text-[11px] text-slate-700">
           <li>Klik <strong>Salin Code.gs</strong> lalu tempelkan ke file <code>Code.gs</code> di editor Google Apps Script Anda.</li>
           <li>Klik ikon <strong>+</strong> di samping <em>Files</em> &rarr; pilih <strong>HTML</strong> &rarr; beri nama <code>Index</code> &rarr; klik <strong>Salin Index.html</strong> lalu tempelkan ke dalamnya.</li>
@@ -1330,7 +1355,6 @@ function doGet(e) {
   const ss = getDatabaseSpreadsheet();
   initSheets(ss);
 
-  // Jika dipanggil dengan parameter ?action=pull, kembalikan JSON database (mendukung JSONP callback)
   if (e && e.parameter && e.parameter.action === 'pull') {
     const data = pullAllData();
     if (e.parameter.callback) {
@@ -1340,7 +1364,6 @@ function doGet(e) {
     return jsonResponse(data);
   }
 
-  // Jika dibuka langsung di browser sebagai Web App, tampilkan file HTML 'Index'
   try {
     return HtmlService.createHtmlOutputFromFile('Index')
       .setTitle('SISTEM INFORMASI ABSENSI DIGITAL SISWA - UPTD SMPN 2 KETAPANG')
@@ -1361,7 +1384,6 @@ function doPost(e) {
   }
 }
 
-// Dipanggil langsung oleh google.script.run dari browser
 function serverSyncAction(payload) {
   return processSyncPayload(payload);
 }
@@ -1389,7 +1411,13 @@ function pullAllData() {
 
   const setRows = sheetToObjects(ss.getSheetByName('Pengaturan_Sistem'));
   const settingsObj = {};
-  setRows.forEach(r => { if (r.key) settingsObj[r.key] = r.value; });
+  setRows.forEach(r => {
+    if (r.key) {
+      if (r.value === 'true') settingsObj[r.key] = true;
+      else if (r.value === 'false') settingsObj[r.key] = false;
+      else settingsObj[r.key] = r.value;
+    }
+  });
 
   return {
     status: 'success',
@@ -1496,7 +1524,6 @@ function processSyncPayload(payload) {
 
 function sendWhatsAppGateway(wa, ss) {
   try {
-    // Ambil konfigurasi tersimpan di Pengaturan_Sistem jika payload tidak menyertakan token/endpoint
     const setSheet = ss.getSheetByName('Pengaturan_Sistem');
     const savedSet = {};
     if (setSheet) {
@@ -1512,7 +1539,6 @@ function sendWhatsAppGateway(wa, ss) {
       return { ok: false, statusText: 'Belum Konfigurasi Token' };
     }
 
-    // Normalisasi nomor tujuan ke format internasional 628xxx
     let targetPhone = String(wa.phone || '').replace(/\D/g, '');
     if (targetPhone.startsWith('0')) targetPhone = '62' + targetPhone.slice(1);
 
@@ -1539,7 +1565,6 @@ function sendWhatsAppGateway(wa, ss) {
       options.headers = { 'Authorization': 'Bearer ' + token };
       options.payload = JSON.stringify({ phone: targetPhone, message: wa.message, student: wa.studentName || '' });
     } else {
-      // Default: Fonnte API
       options.headers = { 'Authorization': token };
       options.payload = { target: targetPhone, message: wa.message, countryCode: '62' };
     }
@@ -1617,8 +1642,10 @@ function overwriteSheet(sheet, headers, items) {
   sheet.clearContents();
   sheet.appendRow(headers);
   if (items && items.length > 0) {
-    const rows = items.map(item => headers.map(h => item[h] || ''));
-    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+    const rows = items.map(item => headers.map(h => item[h] !== undefined && item[h] !== null ? String(item[h]) : ''));
+    const rng = sheet.getRange(2, 1, rows.length, headers.length);
+    rng.setNumberFormat('@');
+    rng.setValues(rows);
   }
 }
 
@@ -1768,6 +1795,49 @@ function jsonResponse(obj) {
       piket: 'Petugas Piket'
     };
 
+    // Custom Confirm & Prompt Helpers (menggantikan alert/confirm/prompt)
+    let confirmCallback = null;
+    function showConfirmModal(text, onConfirm) {
+      document.getElementById('modal-confirm-text').textContent = text;
+      confirmCallback = onConfirm;
+      const m = document.getElementById('modal-confirm');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeConfirmModal(accepted) {
+      const m = document.getElementById('modal-confirm');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      const cb = confirmCallback;
+      confirmCallback = null;
+      if (accepted && typeof cb === 'function') cb();
+    }
+
+    let promptCallback = null;
+    function showPromptModal(title, desc, defaultVal, onSubmit) {
+      document.getElementById('modal-prompt-title').textContent = title;
+      document.getElementById('modal-prompt-desc').textContent = desc || '';
+      const inp = document.getElementById('modal-prompt-input');
+      inp.value = defaultVal || '';
+      promptCallback = onSubmit;
+      const m = document.getElementById('modal-prompt');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => inp.focus(), 100);
+    }
+    function closePromptModal(val) {
+      const m = document.getElementById('modal-prompt');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      const cb = promptCallback;
+      promptCallback = null;
+      if (val !== null && typeof cb === 'function') cb(val);
+    }
+    function submitPromptModal() {
+      const val = document.getElementById('modal-prompt-input').value.trim();
+      closePromptModal(val);
+    }
+
     function updateClockWIB() {
       const now = new Date();
       const timeStr = now.toLocaleTimeString('id-ID', {
@@ -1852,7 +1922,6 @@ function jsonResponse(obj) {
         if (ctx) {
           const now = ctx.currentTime;
           if (type === 'success') {
-            // Bunyi beep ganda cerah saat scan berhasil
             const osc1 = ctx.createOscillator();
             const gain1 = ctx.createGain();
             osc1.type = 'sine';
@@ -1934,14 +2003,16 @@ function jsonResponse(obj) {
       }
 
       activateUserSession(found, 'dashboard');
-      showToast(`Selamat datang, ${found.name}!`, 'success');
+      showToast(`Selamat datang, ${found.name}! Menyinkronkan data...`, 'success');
+      syncWithGoogleSheets('pull');
     }
 
     function enterKioskScanMode() {
       const usersList = (Array.isArray(appState.users) && appState.users.length > 0) ? appState.users : DEFAULT_USERS;
       const piketUser = usersList.find(u => u.role === 'piket') || usersList[0];
       activateUserSession(piketUser, 'scan');
-      showToast('Mode Scan Kios Aktif. Siap memindai kartu siswa.', 'info');
+      showToast('Mode Scan Kios Aktif. Menarik data terbaru...', 'info');
+      syncWithGoogleSheets('pull');
     }
 
     function activateUserSession(user, initialPage = 'dashboard') {
@@ -1953,7 +2024,6 @@ function jsonResponse(obj) {
       document.getElementById('user-display-role').textContent = user.roleLabel;
       document.getElementById('user-avatar').textContent = user.name.slice(0, 2).toUpperCase();
 
-      // Terapkan RBAC pada menu sidebar
       document.querySelectorAll('#sidebar-nav .nav-item').forEach(btn => {
         const allowedRoles = btn.getAttribute('data-role');
         if (!allowedRoles || allowedRoles.split(',').includes(user.role)) {
@@ -2017,7 +2087,6 @@ function jsonResponse(obj) {
         }
       });
 
-      // Tutup sidebar mobile otomatis setelah klik menu
       const sidebar = document.getElementById('sidebar');
       const overlay = document.getElementById('sidebar-overlay');
       if (sidebar && !sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
@@ -2025,10 +2094,20 @@ function jsonResponse(obj) {
         if (overlay) overlay.classList.add('hidden');
       }
 
-      // Render data sesuai halaman aktif
+      refreshActivePageUI(pageName);
+      lucide.createIcons();
+    }
+
+    function refreshActivePageUI(pageName = null) {
+      if (!currentUser) return;
+      if (!pageName) {
+        const visible = document.querySelector('.page-section:not(.hidden)');
+        if (visible) pageName = visible.id.replace('page-', '');
+      }
+      populateAllDropdowns();
+      updatePendingLeavesBadge();
       if (pageName === 'dashboard') renderDashboard();
       if (pageName === 'scan') {
-        populateAllDropdowns();
         setTimeout(() => document.getElementById('usb-scanner-input')?.focus(), 100);
       }
       if (pageName === 'students') renderStudentsTable();
@@ -2040,19 +2119,15 @@ function jsonResponse(obj) {
         loadSettingsInputs();
         renderUsersTable();
       }
-
-      lucide.createIcons();
     }
 
-    // Deteksi apakah berjalan di dalam Google Apps Script Web App
     function isInsideAppsScript() {
       return typeof window.google !== 'undefined' && window.google.script && window.google.script.run;
     }
 
     function getTodayWIB() {
       const now = new Date();
-      const wibString = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); // YYYY-MM-DD
-      return wibString;
+      return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     }
 
     function getTimeWIB() {
@@ -2072,7 +2147,6 @@ function jsonResponse(obj) {
       return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
     }
 
-    // Initial Seed Data
     function createInitialState() {
       const today = getTodayWIB();
       return {
@@ -2085,6 +2159,7 @@ function jsonResponse(obj) {
           tahunAjaran: '2026/2027',
           kepsekName: 'Drs. H. Ahmad Fauzi, M.Pd.',
           kepsekNip: '19720514 199802 1 003',
+          schoolLogo: '',
           waAutoSend: true,
           waProvider: 'fonnte',
           waEndpoint: 'https://api.fonnte.com/send',
@@ -2150,6 +2225,12 @@ function jsonResponse(obj) {
         if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
           parsed.users = JSON.parse(JSON.stringify(DEFAULT_USERS));
         }
+        if (!parsed.settings) {
+          parsed.settings = createInitialState().settings;
+        }
+        if (!parsed.settings.gsheetUrl || !parsed.settings.gsheetUrl.startsWith('http')) {
+          parsed.settings.gsheetUrl = DEFAULT_GSHEET_URL;
+        }
         if (Array.isArray(parsed.attendance)) {
           parsed.attendance = parsed.attendance.map(a => ({
             ...a,
@@ -2173,9 +2254,10 @@ function jsonResponse(obj) {
     }
 
     // =========================================================================
-    // 5. GOOGLE SHEETS DUAL-MODE SYNC & OFFLINE QUEUE
+    // 5. GOOGLE SHEETS DUAL-MODE SYNC & OFFLINE QUEUE (PENUH MULTI-PERANGKAT)
     // =========================================================================
     let lastCloudSyncSuccess = false;
+    let isSyncInProgress = false;
 
     function getSyncQueue() {
       try {
@@ -2214,8 +2296,8 @@ function jsonResponse(obj) {
       }
 
       const modeLabel = isInsideAppsScript()
-        ? 'Tersinkronisasi Online (GAS)'
-        : (lastCloudSyncSuccess ? 'Tersinkronisasi Online (Cloud)' : 'Tersinkronisasi Online');
+        ? 'Tersinkronisasi (GAS)'
+        : (lastCloudSyncSuccess ? 'Tersinkronisasi Online' : 'Sinkronisasi Lokal');
 
       if (state === 'syncing') {
         if (txt) txt.textContent = 'Menyinkronkan...';
@@ -2224,7 +2306,7 @@ function jsonResponse(obj) {
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
         if (txt) txt.textContent = 'Mode Lokal (Antrean)';
         if (authDot) authDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
-        if (authTxt) authTxt.textContent = 'Mode Lokal (Cek URL GAS)';
+        if (authTxt) authTxt.textContent = 'Mode Lokal (Offline)';
       } else {
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
         if (txt) txt.textContent = modeLabel;
@@ -2251,7 +2333,6 @@ function jsonResponse(obj) {
 
     function dispatchPayloadToBackend(payload) {
       return new Promise((resolve, reject) => {
-        // Mode 1: Internal Google Apps Script (google.script.run)
         if (isInsideAppsScript()) {
           window.google.script.run
             .withSuccessHandler(res => {
@@ -2263,14 +2344,12 @@ function jsonResponse(obj) {
           return;
         }
 
-        // Mode 2: External Fetch + Form/Iframe Fallback ke Web App URL Apps Script
-        const url = (appState.settings.gsheetUrl || '').trim();
+        const url = (appState.settings.gsheetUrl || DEFAULT_GSHEET_URL).trim();
         if (!url || !url.startsWith('http')) {
           reject(new Error('URL Google Apps Script belum diatur'));
           return;
         }
 
-        // Kirim via Hidden Form ke Hidden Iframe (bebas blokir CORS browser)
         try {
           const form = document.getElementById('gas_sync_form');
           const input = document.getElementById('gas_sync_payload_input');
@@ -2304,19 +2383,40 @@ function jsonResponse(obj) {
       showToast('Menguji koneksi ke server Google Sheets...', 'info');
       await syncWithGoogleSheets('both');
       if (lastCloudSyncSuccess) {
-        showToast('Koneksi Online Berhasil! Web App terhubung ke Google Sheets.', 'success');
+        showToast('Koneksi Online Berhasil! Database siap sinkron antar perangkat.', 'success');
       } else {
         showToast('Gagal terhubung. Pastikan Deploy Apps Script memilih "Who has access: Anyone".', 'error');
       }
     }
 
+    function applyPulledSettings(remoteSettings) {
+      if (!remoteSettings || typeof remoteSettings !== 'object') return;
+      const merged = { ...appState.settings };
+      Object.keys(remoteSettings).forEach(k => {
+        const val = remoteSettings[k];
+        if (val === undefined || val === null || val === '') return;
+        if (k === 'waAutoSend') {
+          merged[k] = (val === true || val === 'true');
+        } else {
+          merged[k] = val;
+        }
+      });
+      if (!merged.gsheetUrl || !String(merged.gsheetUrl).startsWith('http')) {
+        merged.gsheetUrl = appState.settings.gsheetUrl || DEFAULT_GSHEET_URL;
+      }
+      appState.settings = merged;
+      applySchoolLogoUI();
+    }
+
     async function syncWithGoogleSheets(mode = 'both', singleRecordPayload = null) {
+      if (isSyncInProgress && !singleRecordPayload) return;
+      if (!singleRecordPayload) isSyncInProgress = true;
+
       const icon = document.getElementById('sync-icon');
       if (icon) icon.classList.add('animate-spin');
       updateSyncStatusUI('syncing');
 
       try {
-        // 1. Real-Time Single Record Push (Scan / WA)
         if (singleRecordPayload) {
           if (!navigator.onLine) {
             enqueueSyncPayload(singleRecordPayload);
@@ -2333,10 +2433,8 @@ function jsonResponse(obj) {
           return;
         }
 
-        // Flush antrean offline terlebih dahulu jika online
         await flushOfflineQueue();
 
-        // 2. Full Push to Google Sheets
         if (mode === 'push' || mode === 'both') {
           await dispatchPayloadToBackend({
             action: 'sync_all',
@@ -2353,7 +2451,6 @@ function jsonResponse(obj) {
           }
         }
 
-        // 3. Pull Data from Google Sheets
         if (mode === 'pull' || mode === 'both') {
           let data = null;
           if (isInsideAppsScript()) {
@@ -2367,17 +2464,16 @@ function jsonResponse(obj) {
                 .pullAllData();
             });
           } else {
-            const url = (appState.settings.gsheetUrl || '').trim();
+            const url = (appState.settings.gsheetUrl || DEFAULT_GSHEET_URL).trim();
             if (url && url.startsWith('http')) {
               const sep = url.includes('?') ? '&' : '?';
               try {
-                const res = await fetch(`${url}${sep}action=pull`, { redirect: 'follow' });
+                const res = await fetch(`${url}${sep}action=pull&t=${Date.now()}`, { redirect: 'follow', cache: 'no-store' });
                 if (res.ok) {
                   data = await res.json();
                   lastCloudSyncSuccess = true;
                 }
               } catch (_) {
-                // Fallback JSONP jika browser memblokir CORS pada fetch GET
                 data = await pullViaJsonp(url);
                 if (data && data.status === 'success') lastCloudSyncSuccess = true;
               }
@@ -2405,15 +2501,14 @@ function jsonResponse(obj) {
                 jam_pulang: a.jam_pulang ? formatShortTimeStr(a.jam_pulang) : ''
               }));
             }
-            if (data.settings && data.settings.schoolLogo) {
-              appState.settings.schoolLogo = data.settings.schoolLogo;
-              applySchoolLogoUI();
-            }
             if (Array.isArray(data.leaves)) appState.leaves = data.leaves;
             if (Array.isArray(data.waLogs)) appState.waLogs = data.waLogs;
+            if (data.settings) applyPulledSettings(data.settings);
+
             saveState();
             updatePendingLeavesBadge();
-            if (mode === 'pull') showToast('Data terbaru berhasil ditarik dari Google Sheets!', 'success');
+            refreshActivePageUI();
+            if (mode === 'pull') showToast('Data terbaru berhasil disinkronkan dari Google Sheets!', 'success');
           }
         }
 
@@ -2425,13 +2520,8 @@ function jsonResponse(obj) {
           showToast('Koneksi Sheets tertunda, data aman tersimpan di Mode Lokal.', 'warning');
         }
       } finally {
+        isSyncInProgress = false;
         if (icon) icon.classList.remove('animate-spin');
-        if (currentUser) {
-          renderDashboard();
-          if (!document.getElementById('page-settings').classList.contains('hidden')) {
-            renderUsersTable();
-          }
-        }
       }
     }
 
@@ -2817,12 +2907,10 @@ function jsonResponse(obj) {
       if (!t || t === '-') return t || '-';
       const s = String(t).trim();
       if (!s) return '-';
-      // Sudah format HH:mm atau HH:mm:ss
       const hmMatch = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?$/);
       if (hmMatch) {
         return `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
       }
-      // String panjang bawaan Google Sheets / ISO Date (misal: Sat Dec 30 1899 07:05:00 GMT+0700...)
       if (s.includes('GMT') || s.includes('1899') || s.includes('T') || s.length > 8) {
         const parsed = new Date(s);
         if (!isNaN(parsed.getTime())) {
@@ -2888,8 +2976,8 @@ function jsonResponse(obj) {
           const timeInfo = (jPulang && jPulang !== '-')
             ? `Pulang: ${jPulang} <span class="block text-[10px] font-normal text-slate-500">Masuk: ${jMasuk}</span>`
             : `${jMasuk}`;
-          const safeId = String(r.id || '').replace(/'/g, "\'");
-          const safeNisn = String(r.nisn || '').replace(/'/g, "\'");
+          const safeId = String(r.id || '').replace(/'/g, "\\'");
+          const safeNisn = String(r.nisn || '').replace(/'/g, "\\'");
           return `
             <tr class="hover:bg-slate-50">
               <td class="py-2.5 px-4 font-bold text-navy-900 tabular-nums">
@@ -2967,15 +3055,16 @@ function jsonResponse(obj) {
         showToast('Tidak ada aktivitas scan hari ini untuk dihapus.', 'info');
         return;
       }
-      if (!confirm(`Hapus semua (${todayCount}) aktivitas scan hari ini dari dashboard & Google Sheets?`)) return;
-      appState.attendance = appState.attendance.filter(a => normalizeDateStr(a.date) !== today);
-      saveState();
-      renderDashboard();
-      if (!document.getElementById('page-reports').classList.contains('hidden')) {
-        renderReportsPage();
-      }
-      syncWithGoogleSheets('push');
-      showToast(`Semua (${todayCount}) aktivitas scan hari ini berhasil dihapus!`, 'success');
+      showConfirmModal(`Hapus semua (${todayCount}) aktivitas scan hari ini dari dashboard & Google Sheets?`, () => {
+        appState.attendance = appState.attendance.filter(a => normalizeDateStr(a.date) !== today);
+        saveState();
+        renderDashboard();
+        if (!document.getElementById('page-reports').classList.contains('hidden')) {
+          renderReportsPage();
+        }
+        syncWithGoogleSheets('push');
+        showToast(`Semua (${todayCount}) aktivitas scan hari ini berhasil dihapus!`, 'success');
+      });
     }
 
     function quickMarkStatus(nisn, status) {
@@ -3206,7 +3295,7 @@ function jsonResponse(obj) {
 
       if (id) {
         const idx = appState.students.findIndex(x => x.id === id);
-        if (idx !== -1) appState.students[idx] = data;
+        if (idx !== -1) appState.students[idx] = { ...appState.students[idx], ...data };
       } else {
         appState.students.push(data);
       }
@@ -3325,7 +3414,6 @@ function jsonResponse(obj) {
           colorLight: '#FFFFFF',
           correctLevel: QRCode.CorrectLevel.M
         });
-        // Convert canvas to crisp <img> so print preview always renders it reliably
         setTimeout(() => {
           const canvas = qrEl.querySelector('canvas');
           const img = qrEl.querySelector('img');
@@ -3357,7 +3445,6 @@ function jsonResponse(obj) {
     function printSingleQRCard() {
       const container = document.getElementById('single-card-container');
       const printArea = document.getElementById('print-area');
-      // Convert any canvas inside single-card-container to img before cloning
       const canvas = container.querySelector('canvas');
       if (canvas) {
         const dataUrl = canvas.toDataURL('image/png');
@@ -3465,7 +3552,7 @@ function jsonResponse(obj) {
       closeModal('modal-class');
       renderClassesGrid();
       populateAllDropdowns();
-      showToast('Data kelas berhasil disimpan!', 'success');
+      showToast('Data kelas berhasil disimpan & disinkronkan!', 'success');
     }
 
     function deleteClass(name) {
@@ -3520,7 +3607,7 @@ function jsonResponse(obj) {
         renderLeavesTable();
         updatePendingLeavesBadge();
       }
-      showToast('Pengajuan izin/sakit berhasil dikirim!', 'success');
+      showToast('Pengajuan izin/sakit berhasil dikirim & disinkronkan!', 'success');
     }
 
     function applyLeaveToAttendance(leave) {
@@ -3646,8 +3733,8 @@ function jsonResponse(obj) {
         return;
       }
       tbody.innerHTML = rows.map(r => {
-        const safeId = String(r.id || '').replace(/'/g, "\'");
-        const safeNisn = String(r.nisn || '').replace(/'/g, "\'");
+        const safeId = String(r.id || '').replace(/'/g, "\\'");
+        const safeNisn = String(r.nisn || '').replace(/'/g, "\\'");
         return `
         <tr class="hover:bg-slate-50">
           <td class="py-2.5 px-4 font-semibold">${formatIndoDate(r.date)}</td>
@@ -3816,46 +3903,44 @@ function jsonResponse(obj) {
       showToast('Konfigurasi WhatsApp otomatis tersimpan & disinkronkan ke server Google Sheets!', 'success');
     }
 
-    async function testSendWhatsApp() {
+    function testSendWhatsApp() {
       saveWhatsAppSettings();
       if (!appState.settings.waToken) {
         showToast('Masukkan API Token WhatsApp Gateway (Fonnte / Wablas / Meta) terlebih dahulu!', 'warning');
         return;
       }
       const sampleStudent = appState.students[0] || { nama: 'Siswa Uji Coba', kelas: 'VII A', wa: '6281234567890' };
-      const testPhone = prompt('Masukkan nomor WhatsApp tujuan uji coba (format 628xxx):', sampleStudent.wa);
-      if (!testPhone) return;
+      showPromptModal('Uji Kirim WhatsApp Otomatis', 'Masukkan nomor WhatsApp tujuan uji coba (format 628xxx):', sampleStudent.wa, async (testPhone) => {
+        if (!testPhone) return;
+        const testMsg = `UJI KONEKSI WHATSAPP OTOMATIS\nUPTD SMPN 2 KETAPANG\nSistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${formatIndoDate(getTodayWIB())} pukul ${getShortTimeWIB()} WIB.`;
+        showToast(`Mengirim pesan uji otomatis ke ${testPhone} via server...`, 'info');
 
-      const testMsg = `UJI KONEKSI WHATSAPP OTOMATIS
-UPTD SMPN 2 KETAPANG
-Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${formatIndoDate(getTodayWIB())} pukul ${getShortTimeWIB()} WIB.`;
-      showToast(`Mengirim pesan uji otomatis ke ${testPhone} via server...`, 'info');
+        await syncWithGoogleSheets('single', {
+          action: 'send_wa',
+          wa: {
+            provider: appState.settings.waProvider,
+            endpoint: appState.settings.waEndpoint,
+            phoneId: appState.settings.waPhoneId,
+            token: appState.settings.waToken,
+            phone: testPhone.trim(),
+            studentName: 'Uji Koneksi Admin',
+            message: testMsg
+          }
+        });
 
-      await syncWithGoogleSheets('single', {
-        action: 'send_wa',
-        wa: {
-          provider: appState.settings.waProvider,
-          endpoint: appState.settings.waEndpoint,
-          phoneId: appState.settings.waPhoneId,
-          token: appState.settings.waToken,
+        appState.waLogs.unshift({
+          id: 'WA-TEST-' + Date.now(),
+          time: `${getTodayWIB()} ${getShortTimeWIB()}`,
+          student: 'Uji Koneksi Admin',
           phone: testPhone.trim(),
-          studentName: 'Uji Koneksi Admin',
-          message: testMsg
-        }
+          type: 'UJI OTOMATIS',
+          message: testMsg,
+          status: 'Terkirim Otomatis'
+        });
+        saveState();
+        renderWhatsAppPage();
+        showToast(`Perintah pengiriman otomatis ke ${testPhone} telah dieksekusi di server!`, 'success');
       });
-
-      appState.waLogs.unshift({
-        id: 'WA-TEST-' + Date.now(),
-        time: `${getTodayWIB()} ${getShortTimeWIB()}`,
-        student: 'Uji Koneksi Admin',
-        phone: testPhone.trim(),
-        type: 'UJI OTOMATIS',
-        message: testMsg,
-        status: 'Terkirim Otomatis'
-      });
-      saveState();
-      renderWhatsAppPage();
-      showToast(`Perintah pengiriman otomatis ke ${testPhone} telah dieksekusi di server!`, 'success');
     }
 
     function resendWaLog(id) {
@@ -3882,6 +3967,7 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
     function clearWaLogs() {
       appState.waLogs = [];
       saveState();
+      syncWithGoogleSheets('push');
       renderWhatsAppPage();
     }
 
@@ -4006,14 +4092,12 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
         return;
       }
 
-      // Cek duplikasi username
       const duplicate = appState.users.find(u => u.username.toLowerCase() === username && u.username !== oldUsername);
       if (duplicate) {
         showToast(`Username "${username}" sudah digunakan akun lain!`, 'error');
         return;
       }
 
-      // Cegah penurunan hak akses admin terakhir
       if (oldUsername) {
         const existingUser = appState.users.find(u => u.username === oldUsername);
         if (existingUser && existingUser.role === 'admin' && role !== 'admin') {
@@ -4136,7 +4220,7 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
           saveState();
           applySchoolLogoUI();
           syncWithGoogleSheets('push');
-          showToast('Logo sekolah berhasil diperbarui & diterapkan ke seluruh tampilan!', 'success');
+          showToast('Logo sekolah berhasil diperbarui & disinkronkan!', 'success');
         };
         img.src = evt.target.result;
       };
@@ -4178,7 +4262,8 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
       appState.settings.kepsekNip = document.getElementById('set-kepsek-nip').value.trim();
       saveState();
       loadSettingsInputs();
-      showToast('Pengaturan sekolah & URL Google Sheets berhasil disimpan!', 'success');
+      syncWithGoogleSheets('push');
+      showToast('Pengaturan sekolah & URL Google Sheets berhasil disimpan & disinkronkan!', 'success');
     }
 
     function backupDatabaseJSON() {
@@ -4200,8 +4285,9 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
           if (parsed.students && parsed.settings) {
             appState = parsed;
             saveState();
-            renderDashboard();
-            showToast('Database berhasil dipulihkan dari file backup!', 'success');
+            syncWithGoogleSheets('push');
+            refreshActivePageUI();
+            showToast('Database berhasil dipulihkan & disinkronkan ke server!', 'success');
           }
         } catch (err) {
           showToast('File backup JSON tidak valid.', 'error');
@@ -4254,8 +4340,8 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
           resolve(res);
         };
         const sep = baseUrl.includes('?') ? '&' : '?';
-        script.src = `${baseUrl}${sep}action=pull&callback=${cbName}`;
-        script.onerror = () => {
+        script.src = `${baseUrl}${sep}action=pull&callback=${cbName}&t=${Date.now()}`;
+        script.onerror = function() {
           clearTimeout(timer);
           delete window[cbName];
           script.remove();
@@ -4265,25 +4351,17 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
       });
     }
 
-    function closeModal(id) {
-      const m = document.getElementById(id);
-      if (m) {
-        m.classList.add('hidden');
-        m.classList.remove('flex');
-      }
-    }
-
     // =========================================================================
-    // 15. IMPORT KODE QR / BARCODE (EXCEL, PASTE, & GAMBAR KARTU)
+    // 14B. IMPORT KODE QR / BARCODE SISWA (EXCEL, PASTE, FOTO KARTU)
     // =========================================================================
     function openImportQrModal() {
+      populateAllDropdowns();
       const sel = document.getElementById('import-qr-student-select');
       if (sel) {
-        sel.innerHTML = appState.students.map(s =>
-          `<option value="${s.id}">${s.nama} (${s.kelas}) - NISN: ${s.nisn}</option>`
-        ).join('');
+        sel.innerHTML = appState.students.map(s => `<option value="${s.id}">${s.nama} (${s.kelas} - NISN ${s.nisn})</option>`).join('');
       }
-      document.getElementById('qr-bulk-paste-input').value = '';
+      const pasteEl = document.getElementById('qr-bulk-paste-input');
+      if (pasteEl) pasteEl.value = '';
       const modal = document.getElementById('modal-import-qr');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -4291,17 +4369,49 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
     }
 
     function downloadQrImportTemplate() {
-      const templateRows = appState.students.map(s => ({
+      const rows = appState.students.map(s => ({
         NISN: s.nisn,
         NAMA: s.nama,
         KELAS: s.kelas,
         KODE_QR: s.kode_qr || s.nisn
       }));
-      const ws = XLSX.utils.json_to_sheet(templateRows);
+      const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Template_Kode_QR');
-      XLSX.writeFile(wb, 'Template_Import_Kode_QR_SMPN2_Ketapang.xlsx');
-      showToast('Template Excel Kode QR / Barcode berhasil diunduh.', 'success');
+      XLSX.writeFile(wb, 'Template_Import_Kode_QR_SMPN2.xlsx');
+      showToast('Template Excel pemetaan kode QR/Barcode berhasil diunduh.', 'success');
+    }
+
+    function applyQrMappingList(pairs) {
+      let updated = 0;
+      let notFound = 0;
+      pairs.forEach(({ key, qr }) => {
+        const cleanKey = String(key || '').trim();
+        const cleanQr = String(qr || '').trim();
+        if (!cleanKey || !cleanQr) return;
+        const normKey = normalizeScanCode(cleanKey);
+        const student = appState.students.find(s =>
+          String(s.nisn || '').trim() === cleanKey ||
+          String(s.nis || '').trim() === cleanKey ||
+          String(s.nama || '').trim().toLowerCase() === cleanKey.toLowerCase() ||
+          (normKey && (normalizeScanCode(s.nisn) === normKey || normalizeScanCode(s.nis) === normKey))
+        );
+        if (student) {
+          student.kode_qr = cleanQr;
+          updated++;
+        } else {
+          notFound++;
+        }
+      });
+      if (updated > 0) {
+        saveState();
+        syncWithGoogleSheets('push');
+        renderStudentsTable();
+        showToast(`Berhasil mengimpor ${updated} kode QR/Barcode siswa!${notFound ? ` (${notFound} tidak ditemukan)` : ''}`, 'success');
+        closeModal('modal-import-qr');
+      } else {
+        showToast('Tidak ada data siswa yang cocok dengan daftar yang diimpor.', 'warning');
+      }
     }
 
     function importQrMappingExcel(e) {
@@ -4313,26 +4423,13 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
           const wb = XLSX.read(evt.target.result, { type: 'binary' });
           const ws = wb.Sheets[wb.SheetNames[0]];
           const rows = XLSX.utils.sheet_to_json(ws);
-          let updated = 0;
-          rows.forEach(r => {
-            const nisnVal = String(r.NISN || r.nisn || r.NIS || r.nis || '').trim();
-            const qrVal = String(r.KODE_QR || r.kode_qr || r.BARCODE || r.barcode || r.Kode_QR || '').trim();
-            if (nisnVal && qrVal) {
-              const stu = appState.students.find(s => String(s.nisn).trim() === nisnVal || String(s.nis).trim() === nisnVal);
-              if (stu) {
-                stu.kode_qr = qrVal;
-                updated++;
-              }
-            }
-          });
-          saveState();
-          syncWithGoogleSheets('push');
-          renderStudentsTable();
-          populateAllDropdowns();
-          closeModal('modal-import-qr');
-          showToast(`Berhasil memperbarui ${updated} Kode QR / Barcode siswa!`, 'success');
+          const pairs = rows.map(r => ({
+            key: r.NISN || r.nisn || r.NIS || r.nis || r.NAMA || r.nama,
+            qr: r.KODE_QR || r.kode_qr || r.BARCODE || r.barcode || r.QR || r.qr
+          }));
+          applyQrMappingList(pairs);
         } catch (err) {
-          showToast('Gagal membaca file Excel Kode QR.', 'error');
+          showToast('Format file Excel tidak valid.', 'error');
         }
       };
       reader.readAsBinaryString(file);
@@ -4340,106 +4437,130 @@ Sistem absensi digital berhasil terhubung dengan server WhatsApp Gateway pada ${
     }
 
     function processQrBulkPaste() {
-      const raw = document.getElementById('qr-bulk-paste-input').value.trim();
-      if (!raw) {
-        showToast('Masukkan daftar NISN dan Kode QR terlebih dahulu.', 'warning');
+      const raw = document.getElementById('qr-bulk-paste-input')?.value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) {
+        showToast('Tempelkan daftar kode terlebih dahulu (format: NISN,KODE_QR).', 'warning');
         return;
       }
-      const lines = raw.split(/\r?\n/);
-      let updated = 0;
-      lines.forEach(line => {
-        const parts = line.split(/[,;\t]+/).map(p => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          const [nisnVal, qrVal] = parts;
-          const stu = appState.students.find(s => String(s.nisn).trim() === nisnVal || String(s.nis).trim() === nisnVal);
-          if (stu) {
-            stu.kode_qr = qrVal;
-            updated++;
-          }
-        }
+      const pairs = lines.map(line => {
+        const parts = line.split(/[,;\t]/);
+        return { key: parts[0], qr: parts[1] };
       });
-      saveState();
-      syncWithGoogleSheets('push');
-      renderStudentsTable();
-      populateAllDropdowns();
-      closeModal('modal-import-qr');
-      showToast(`${updated} Kode QR / Barcode berhasil ditautkan ke siswa!`, 'success');
+      applyQrMappingList(pairs);
     }
 
     async function extractQrImageForStudent(e) {
       const file = e.target.files[0];
-      const stuId = document.getElementById('import-qr-student-select').value;
-      if (!file || !stuId) return;
+      if (!file) return;
+      const stuId = document.getElementById('import-qr-student-select')?.value;
+      const student = appState.students.find(s => s.id === stuId);
+      if (!student) {
+        showToast('Pilih siswa tujuan terlebih dahulu!', 'warning');
+        e.target.value = '';
+        return;
+      }
       try {
         const formats = getSupportedBarcodeFormats();
-        const scanner = formats
+        const fileScanner = formats
           ? new Html5Qrcode('qr-import-temp', { formatsToSupport: formats, verbose: false })
           : new Html5Qrcode('qr-import-temp');
-        const decodedText = await scanner.scanFile(file, true);
-        scanner.clear();
-        const cleanCode = String(decodedText || '').trim();
-        const stu = appState.students.find(s => s.id === stuId);
-        if (stu && cleanCode) {
-          stu.kode_qr = cleanCode;
-          saveState();
-          syncWithGoogleSheets('push');
-          renderStudentsTable();
-          populateAllDropdowns();
-          closeModal('modal-import-qr');
-          showToast(`Kode "${cleanCode}" berhasil ditautkan ke ${stu.nama}!`, 'success');
-        }
+        const decodedText = await fileScanner.scanFile(file, true);
+        fileScanner.clear();
+        const cleanQr = String(decodedText || '').trim();
+        student.kode_qr = cleanQr;
+        saveState();
+        syncWithGoogleSheets('push');
+        renderStudentsTable();
+        playBeep('success', `Kode berhasil diimpor untuk ${student.nama}`);
+        showToast(`Kode "${cleanQr}" berhasil dihubungkan ke ${student.nama}!`, 'success');
+        closeModal('modal-import-qr');
       } catch (err) {
-        showToast('QR Code / Barcode pada gambar kartu tidak terbaca. Gunakan foto yang lebih jelas.', 'error');
+        playBeep('error');
+        showToast('QR Code / Barcode tidak terbaca pada foto kartu tersebut.', 'error');
       } finally {
         e.target.value = '';
       }
     }
 
+    // =========================================================================
+    // 15. HELPER DROPDOWNS & MODALS
+    // =========================================================================
     function populateAllDropdowns() {
-      const classOptions = appState.classes.map(c => `<option value="${c.name}">Kelas ${c.name}</option>`).join('');
-      const stuClassFilter = document.getElementById('student-class-filter');
-      if (stuClassFilter) stuClassFilter.innerHTML = `<option value="">Semua Kelas</option>${classOptions}`;
-
-      const stuModalClass = document.getElementById('stu-kelas');
-      if (stuModalClass) stuModalClass.innerHTML = classOptions;
-
+      const classOptions = appState.classes.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+      const clsFilter = document.getElementById('student-class-filter');
+      if (clsFilter) {
+        const cur = clsFilter.value;
+        clsFilter.innerHTML = `<option value="">Semua Kelas</option>${classOptions}`;
+        clsFilter.value = cur;
+      }
       const repClass = document.getElementById('rep-class');
-      if (repClass) repClass.innerHTML = `<option value="">Semua Kelas</option>${classOptions}`;
+      if (repClass) {
+        const cur = repClass.value;
+        repClass.innerHTML = `<option value="">Semua Kelas</option>${classOptions}`;
+        repClass.value = cur;
+      }
+      const stuKelas = document.getElementById('stu-kelas');
+      if (stuKelas) stuKelas.innerHTML = classOptions;
 
-      const studentOptions = appState.students.map(s => `<option value="${s.kode_qr || s.nisn}">${s.nama} (${s.kelas}) - ${s.kode_qr || s.nisn}</option>`).join('');
-      const manualScanSel = document.getElementById('manual-student-select');
-      if (manualScanSel) manualScanSel.innerHTML = `<option value="">-- Pilih Nama Siswa / Kelas --</option>${studentOptions}`;
+      const stuOptions = appState.students.map(s => `<option value="${s.nisn}">${s.nama} (${s.kelas} - ${s.nisn})</option>`).join('');
+      const manualSel = document.getElementById('manual-student-select');
+      if (manualSel) manualSel.innerHTML = `<option value="">-- Pilih Nama Siswa / Kelas --</option>${stuOptions}`;
 
-      const leaveStuOptions = appState.students.map(s => `<option value="${s.id}">${s.nama} - Kelas ${s.kelas}</option>`).join('');
       const leaveSel = document.getElementById('leave-student-id');
-      if (leaveSel) leaveSel.innerHTML = leaveStuOptions;
+      if (leaveSel) {
+        leaveSel.innerHTML = appState.students.map(s => `<option value="${s.id}">${s.nama} (${s.kelas} - NISN ${s.nisn})</option>`).join('');
+      }
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
     }
 
     // =========================================================================
-    // INITIALIZE ON WINDOW LOAD
+    // 16. INITIALIZATION & ONLINE/OFFLINE + MULTI-DEVICE SYNC LISTENERS
     // =========================================================================
     window.addEventListener('online', () => {
       updateSyncStatusUI('online');
-      flushOfflineQueue();
-    });
-    window.addEventListener('offline', () => {
-      updateSyncStatusUI('offline');
+      showToast('Koneksi internet aktif kembali. Menyinkronkan data...', 'info');
+      syncWithGoogleSheets('pull');
     });
 
-    window.onload = function() {
+    window.addEventListener('offline', () => {
+      updateSyncStatusUI('offline');
+      showToast('Mode Offline aktif. Data scan disimpan dalam antrean.', 'warning');
+    });
+
+    // Otomatis tarik data terbaru saat pengguna kembali ke tab/aplikasi (pindah perangkat)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        syncWithGoogleSheets('pull');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
       updateClockWIB();
       setInterval(updateClockWIB, 1000);
+      populateAllDropdowns();
       applySchoolLogoUI();
       renderQuickLoginButtons();
-      populateAllDropdowns();
       updateSyncStatusUI(navigator.onLine ? 'online' : 'offline');
+
+      // Tarik data terbaru dari Google Sheets saat halaman pertama kali dibuka
       syncWithGoogleSheets('pull');
-      // Sinkronisasi otomatis setiap 45 detik agar seluruh perangkat selalu update real-time
+
+      // Sinkronisasi berkala otomatis setiap 60 detik agar selalu update di semua perangkat
       setInterval(() => {
-        if (navigator.onLine) syncWithGoogleSheets('pull');
-      }, 20000);
-      lucide.createIcons();
-    };
+        if (navigator.onLine && document.visibilityState === 'visible') {
+          syncWithGoogleSheets('pull');
+        }
+      }, 60000);
+    });
   </script>
 </body>
 </html>
