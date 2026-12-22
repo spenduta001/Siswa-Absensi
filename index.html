@@ -2189,7 +2189,7 @@ function jsonResponse(obj) {
     let isSyncing = false;
     let lastPullTime = 0;
     let lastLocalSaveTime = 0;
-    const SYNC_PULL_COOLDOWN_MS = 15000;
+    const SYNC_PULL_COOLDOWN_MS = 8000;
 
     function getSyncQueue() {
       try {
@@ -4464,11 +4464,12 @@ function jsonResponse(obj) {
       if (navigator.onLine) {
         syncWithGoogleSheets('pull');
       }
+      // Real-time auto-sync setiap 15 detik saat tab aktif
       setInterval(() => {
         if (navigator.onLine && !document.hidden) {
           syncWithGoogleSheets('pull');
         }
-      }, 300000);
+      }, 15000);
     };
   </script>
 </body>
