@@ -1877,17 +1877,47 @@ function jsonResponse(obj) {
       }, { passive: true });
     });
 
+    function formatNameForSpeech(rawText) {
+      return String(rawText || '')
+        .replace(/[_/]+/g, ' ')
+        .replace(/\bM\.\s*/gi, 'Muhammad ')
+        .replace(/\bMuh\.\s*/gi, 'Muhammad ')
+        .replace(/\bAch\.\s*/gi, 'Achmad ')
+        .replace(/\bAbd\.\s*/gi, 'Abdul ')
+        .replace(/\b[A-Z]{2,}\b/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function pickIndonesianVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      return (
+        voices.find(v => v.lang && v.lang.toLowerCase() === 'id-id' && v.name.toLowerCase().includes('google')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase() === 'id-id') ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id')) ||
+        voices.find(v => v.name && v.name.toLowerCase().includes('indonesia')) ||
+        null
+      );
+    }
+
+    if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = () => {
+        pickIndonesianVoice();
+      };
+    }
+
     function speakScanFeedback(text) {
       try {
         if (!('speechSynthesis' in window) || !text) return;
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
+        const spokenText = formatNameForSpeech(text);
+        const utter = new SpeechSynthesisUtterance(spokenText);
         utter.lang = 'id-ID';
-        utter.rate = 1.05;
-        utter.pitch = 1.05;
+        utter.rate = 0.95;
+        utter.pitch = 1.0;
         utter.volume = 1.0;
-        const voices = window.speechSynthesis.getVoices();
-        const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('id'));
+        const idVoice = pickIndonesianVoice();
         if (idVoice) utter.voice = idVoice;
         window.speechSynthesis.speak(utter);
       } catch (e) {}
